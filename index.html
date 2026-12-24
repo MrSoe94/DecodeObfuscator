@@ -259,17 +259,70 @@
   tr.only-left td.left-code { background: rgba(251, 191, 36, 0.15); color: #fde68a; }
   tr.only-right td.right-code { background: rgba(52, 211, 153, 0.15); color: #a7f3d0; }
 
-  .status {
-    margin-top: 16px;
-    padding: 12px 16px;
-    border-radius: 10px;
-    font-size: 0.87rem;
-    display: none;
+  /* Floating Toast Notifications */
+  .toast-stack {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    width: min(390px, calc(100vw - 36px));
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    z-index: 9999;
+    pointer-events: none;
   }
-  .status.show { display: block; }
-  .status.ok { background: rgba(16, 185, 129, 0.12); border: 1px solid var(--ok); color: var(--ok); }
-  .status.err { background: rgba(239, 68, 68, 0.12); border: 1px solid var(--err); color: var(--err); }
-  .status.info { background: rgba(56, 189, 248, 0.12); border: 1px solid var(--accent); color: #bae6fd; }
+  .toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(13, 21, 38, 0.96);
+    border: 1px solid var(--border);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(10px);
+    font-size: 0.85rem;
+    animation: toastIn 0.2s ease-out;
+  }
+  .toast.ok { border-color: rgba(52, 211, 153, 0.65); color: var(--ok); }
+  .toast.err { border-color: rgba(248, 113, 113, 0.7); color: var(--err); }
+  .toast.info { border-color: rgba(56, 189, 248, 0.65); color: #bae6fd; }
+  .toast-spinner {
+    width: 15px;
+    height: 15px;
+    margin-top: 2px;
+    border: 2px solid rgba(186, 230, 253, 0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: spin 0.8s linear infinite;
+  }
+  .toast-dot {
+    width: 9px;
+    height: 9px;
+    margin-top: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: currentColor;
+  }
+  .toast-body { flex: 1; color: var(--text); word-break: break-word; }
+  .toast-title { font-weight: 700; font-size: 0.78rem; color: currentColor; margin-bottom: 2px; }
+  .toast-close {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0 2px;
+  }
+  .toast-close:hover { color: var(--text); }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   footer { text-align: center; margin-top: 24px; color: var(--muted); font-size: 0.78rem; }
 </style>
@@ -279,7 +332,7 @@
   <header>
     <div>
       <h1>PHP Loader Studio</h1>
-      <div class="subtitle">Builder • Decryptor • Diff • License RSA • Web Crypto API</div>
+      <div class="subtitle">Builder • Decryptor • Diff • License RSA • Floating Status</div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Navigasi Studio">
       <button class="tab-btn" id="tab-builder" role="tab" aria-selected="true" aria-controls="panel-builder" type="button" onclick="switchTab('builder')">Builder</button>
@@ -572,9 +625,10 @@
     </div>
   </section>
 
-  <div id="status" class="status"></div>
   <footer>PHP Loader Studio • HMAC-Bound Metadata • RSA-2048 License Tokens • Web Crypto API</footer>
 </div>
+
+<div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
 <script>
 const buildKeyEl = document.getElementById('buildKey');
@@ -588,6 +642,65 @@ const diffRightEl = document.getElementById('diffRightText');
 let lastBuiltSource = '';
 let lastDecryptedSource = '';
 
+function pushToast(type, message, opts = {}) {
+  const stack = document.getElementById('toastStack');
+  const titleMap = { info: 'Proses Berjalan', ok: 'Selesai', err: 'Gagal' };
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+
+  const indicator = document.createElement('div');
+  indicator.className = opts.sticky ? 'toast-spinner' : 'toast-dot';
+
+  const body = document.createElement('div');
+  body.className = 'toast-body';
+  const title = document.createElement('div');
+  title.className = 'toast-title';
+  title.textContent = opts.title || titleMap[type] || 'Info';
+  const msg = document.createElement('div');
+  msg.textContent = message;
+  body.append(title, msg);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'toast-close';
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Tutup notifikasi');
+  closeBtn.textContent = '×';
+  closeBtn.onclick = () => toast.remove();
+
+  toast.append(indicator, body, closeBtn);
+  stack.appendChild(toast);
+
+  while (stack.children.length > 5) {
+    stack.firstElementChild.remove();
+  }
+
+  let timer = null;
+  const timeout = opts.sticky ? 0 : (opts.timeout ?? (type === 'err' ? 6500 : 4200));
+  if (timeout > 0) {
+    timer = setTimeout(() => toast.remove(), timeout);
+  }
+
+  return {
+    update(nextType, nextMsg, nextOpts = {}) {
+      if (timer) clearTimeout(timer);
+      toast.className = `toast ${nextType}`;
+      title.textContent = nextOpts.title || titleMap[nextType] || 'Info';
+      msg.textContent = nextMsg;
+      indicator.className = nextOpts.sticky ? 'toast-spinner' : 'toast-dot';
+      const nextTimeout = nextOpts.sticky ? 0 : (nextOpts.timeout ?? (nextType === 'err' ? 6500 : 4200));
+      if (nextTimeout > 0) timer = setTimeout(() => toast.remove(), nextTimeout);
+    },
+    close() {
+      if (timer) clearTimeout(timer);
+      toast.remove();
+    }
+  };
+}
+
+function setStatus(type, msg, opts) {
+  return pushToast(type, msg, opts);
+}
+
 [buildKeyEl, domainsEl, expiryEl].forEach(el => {
   el.addEventListener('input', updateBuildBadges);
   el.addEventListener('change', updateBuildBadges);
@@ -598,6 +711,7 @@ document.getElementById('fileInput').addEventListener('change', async (e) => {
   if (!file) return;
   decInputEl.value = await file.text();
   inspectLoader();
+  setStatus('info', `File ${file.name} dimuat ke Decryptor.`);
 });
 
 document.getElementById('diffOriginalFile').addEventListener('change', async (e) => {
@@ -606,15 +720,17 @@ document.getElementById('diffOriginalFile').addEventListener('change', async (e)
   diffLeftEl.value = await file.text();
   lastBuiltSource = diffLeftEl.value;
   renderDiff();
+  setStatus('ok', `Pembanding ${file.name} dimuat ke Diff.`);
 });
 
 document.getElementById('licPayloadFile').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
+  const toast = setStatus('info', `Menghitung SHA-256 ${file.name}...`, { sticky: true });
   const buf = await file.arrayBuffer();
   const hex = await sha256Hex(new Uint8Array(buf));
   setPayloadSha(hex);
-  setStatus('ok', `SHA-256 dihitung dari file ${file.name}.`);
+  toast.update('ok', `SHA-256 dihitung dari ${file.name}.`);
 });
 
 decInputEl.addEventListener('input', () => {
@@ -778,9 +894,10 @@ async function buildProtectedPhp() {
   if (!source.trim()) return setStatus('err', 'Kode PHP asli masih kosong.');
   if (key.length < 16) return setStatus('err', 'Gunakan kunci minimal 16 karakter.');
 
-  setStatus('info', 'Mengenkripsi payload & mengikat metadata ke HMAC...');
+  const toast = setStatus('info', '1/3 PBKDF2 + AES-256-CBC + HMAC metadata...', { sticky: true });
   try {
     const payloadB64 = await encryptWithBoundHmac(source, key, domains, expiresTs);
+    toast.update('info', '2/3 Menyusun loader PHP & kunci...', { sticky: true });
 
     let keyResolverPhp = '';
     if (mode === 'env') {
@@ -811,11 +928,12 @@ async function buildProtectedPhp() {
     lastBuiltSource = source;
     diffLeftEl.value = source;
 
+    toast.update('info', '3/3 Menghitung SHA-256 lisensi...', { sticky: true });
     const sha = await sha256Hex(new TextEncoder().encode(phpCode));
     setPayloadSha(sha);
-    setStatus('ok', 'Loader PHP berhasil dibuat & SHA-256 disinkronkan ke tab License RSA.');
+    toast.update('ok', 'Loader PHP siap & SHA-256 disinkronkan.');
   } catch (err) {
-    setStatus('err', 'Gagal membangun loader: ' + err.message);
+    toast.update('err', 'Gagal membangun loader: ' + err.message);
   }
 }
 
@@ -835,7 +953,7 @@ async function hashBuilderOutput() {
 }
 
 async function generateRsaKeys() {
-  setStatus('info', 'Generating RSA-2048 keypair...');
+  const toast = setStatus('info', 'Generating pasangan kunci RSA-2048...', { sticky: true });
   try {
     const keyPair = await crypto.subtle.generateKey(
       {
@@ -851,9 +969,9 @@ async function generateRsaKeys() {
     const pubDer = await crypto.subtle.exportKey('spki', keyPair.publicKey);
     document.getElementById('rsaPrivPem').value = toPem(privDer, 'PRIVATE KEY');
     document.getElementById('rsaPubPem').value = toPem(pubDer, 'PUBLIC KEY');
-    setStatus('ok', 'Pasangan kunci RSA-2048 (PEM) berhasil dibuat.');
+    toast.update('ok', 'Pasangan kunci RSA-2048 (PEM) siap.');
   } catch (err) {
-    setStatus('err', 'Gagal membuat kunci RSA: ' + err.message);
+    toast.update('err', 'Gagal membuat kunci RSA: ' + err.message);
   }
 }
 
@@ -867,6 +985,7 @@ async function issueLicenseToken() {
   if (!privPem) return setStatus('err', 'Private Key PEM belum diisi.');
   if (!/^[0-9a-f]{64}$/.test(payloadSha)) return setStatus('err', 'payload_sha256 harus 64 karakter hex.');
 
+  const toast = setStatus('info', 'Menandatangani token lisensi RSA...', { sticky: true });
   try {
     const privDer = fromPem(privPem, 'PRIVATE KEY');
     const privKey = await crypto.subtle.importKey(
@@ -887,10 +1006,10 @@ async function issueLicenseToken() {
     const licEl = document.getElementById('licToken');
     licEl.value = token;
     licEl.dataset.raw = token;
-    setStatus('ok', 'Token lisensi RSA berhasil diterbitkan.');
+    toast.update('ok', 'Token lisensi RSA diterbitkan.');
     await verifyLicenseToken();
   } catch (err) {
-    setStatus('err', 'Gagal menerbitkan token: ' + err.message);
+    toast.update('err', 'Gagal menerbitkan token: ' + err.message);
   }
 }
 
@@ -904,6 +1023,7 @@ async function verifyLicenseToken() {
 
   if (!pubPem || !token) return setStatus('err', 'Public Key PEM dan Token wajib diisi.');
 
+  const toast = setStatus('info', 'Memverifikasi tanda tangan RSA & claims...', { sticky: true });
   try {
     const parts = token.split('.');
     if (parts.length !== 2) throw new Error('Format token tidak valid.');
@@ -932,12 +1052,12 @@ async function verifyLicenseToken() {
     badge.textContent = valid ? 'Verifikasi: VALID' : 'Verifikasi: GAGAL';
     badge.className = 'badge ' + (valid ? 'ok' : 'err');
     outEl.textContent = JSON.stringify({ valid, issues, claims }, null, 2);
-    setStatus(valid ? 'ok' : 'err', valid ? 'Token lisensi valid.' : 'Token tidak valid: ' + issues.join(', '));
+    toast.update(valid ? 'ok' : 'err', valid ? 'Token lisensi valid.' : 'Token tidak valid: ' + issues.join(', '));
   } catch (err) {
     badge.textContent = 'Verifikasi: ERROR';
     badge.className = 'badge err';
     outEl.textContent = JSON.stringify({ valid: false, error: err.message }, null, 2);
-    setStatus('err', 'Gagal verifikasi: ' + err.message);
+    toast.update('err', 'Gagal verifikasi: ' + err.message);
   }
 }
 
@@ -953,6 +1073,7 @@ function sendToDecryptor() {
 function openDiffTab() {
   syncDiffFromStudio();
   switchTab('diff');
+  setStatus('info', 'Perbandingan Diff diperbarui.');
 }
 
 function syncDiffFromStudio() {
@@ -1075,7 +1196,7 @@ async function decryptLoader() {
   const secret = decKeyEl.value || info.xorKey || '';
   if (!secret) return setStatus('err', 'Kunci tidak tersedia.');
 
-  setStatus('info', 'Memverifikasi HMAC metadata & mendekripsi...');
+  const toast = setStatus('info', 'Memverifikasi HMAC metadata & PBKDF2...', { sticky: true });
   try {
     const raw = base64ToBytes(info.payloadB64);
     if (raw.length < 64) throw new Error('Panjang payload tidak valid.');
@@ -1095,6 +1216,7 @@ async function decryptLoader() {
     const hmacKey = await crypto.subtle.importKey('raw', macKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
     if (!await crypto.subtle.verify('HMAC', hmacKey, macExpected, macData)) throw new Error('HMAC gagal.');
 
+    toast.update('info', 'Mendekripsi AES-256-CBC...', { sticky: true });
     const aesKey = await crypto.subtle.importKey('raw', encKey, { name: 'AES-CBC' }, false, ['decrypt']);
     const plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, aesKey, cipher));
 
@@ -1103,9 +1225,9 @@ async function decryptLoader() {
     out.dataset.raw = plain;
     lastDecryptedSource = plain;
     diffRightEl.value = plain;
-    setStatus('ok', 'Dekripsi berhasil & HMAC metadata valid.');
+    toast.update('ok', 'Dekripsi berhasil & HMAC metadata valid.');
   } catch (err) {
-    setStatus('err', 'Gagal mendekripsi: ' + err.message);
+    toast.update('err', 'Gagal mendekripsi: ' + err.message);
   }
 }
 
@@ -1117,12 +1239,6 @@ function generateKey() {
   buildKeyEl.value = res;
   updateBuildBadges();
   setStatus('info', 'Kunci 32 karakter baru dibuat.');
-}
-
-function setStatus(type, msg) {
-  const el = document.getElementById('status');
-  el.className = 'status show ' + type;
-  el.textContent = msg;
 }
 
 async function copyText(id) {
@@ -1151,6 +1267,7 @@ function clearBuilder() {
   out.textContent = 'Hasil loader akan muncul di sini...';
   delete out.dataset.raw;
   lastBuiltSource = '';
+  setStatus('info', 'Input Builder dibersihkan.');
 }
 
 function clearDecryptor() {
@@ -1161,6 +1278,7 @@ function clearDecryptor() {
   delete out.dataset.raw;
   lastDecryptedSource = '';
   inspectLoader();
+  setStatus('info', 'Input Decryptor dibersihkan.');
 }
 
 window.addEventListener('DOMContentLoaded', () => {
