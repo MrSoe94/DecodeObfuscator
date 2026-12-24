@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PHP Obfuscation Decoder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #1e1e2e 0%, #11111b 110%);
+    color: #cdd6f4;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+  header {
+    text-align: center;
+    margin-bottom: 25px;
+    padding: 20px;
+    background: rgba(30, 30, 46, 0.6);
+    border-radius: 12px;
+    border: 1px solid #45475a;
+  }
+  h1 {
+    font-size: 1.8rem;
+    background: linear-gradient(90deg, #89b4fa, #cba6f7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle { color: #a6adc8; font-size: 0.9rem; margin-top: 6px; }
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+  .panel {
+    background: #1e1e2e;
+    border: 1px solid #45475a;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #181825;
+    border-bottom: 1px solid #45475a;
+  }
+  .panel-title { font-weight: 600; font-size: 0.95rem; color: #89b4fa; }
+  .btn {
+    background: #313244;
+    color: #cdd6f4;
+    border: 1px solid #45475a;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #45475a; border-color: #585b70; }
+  .btn-primary {
+    background: linear-gradient(90deg, #89b4fa, #cba6f7);
+    color: #1e1e2e;
+    border: none;
+    font-weight: 600;
+    padding: 10px 20px;
+    font-size: 0.95rem;
+  }
+  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  textarea, pre {
+    width: 100%;
+    min-height: 450px;
+    background: #11111b;
+    color: #cdd6f4;
+    border: none;
+    padding: 16px;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+  }
+  pre {
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .controls { display: flex; gap: 10px; justify-content: center; margin: 20px 0; flex-wrap: wrap; }
+  .status { padding: 15px; border-radius: 8px; margin-top: 15px; font-size: 0.9rem; display: none; line-height: 1.6; }
+  .status.show { display: block; }
+  .status.success { background: rgba(166, 227, 161, 0.1); border: 1px solid #a6e3a1; color: #a6e3a1; }
+  .status.error { background: rgba(243, 139, 168, 0.1); border: 1px solid #f38ba8; color: #f38ba8; }
+  .status.warning { background: rgba(249, 226, 175, 0.1); border: 1px solid #f9e2af; color: #f9e2af; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+  .info-item { background: rgba(49, 50, 68, 0.5); padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; }
+  .info-item span { color: #f9e2af; font-weight: 600; }
+  .kw { color: #cba6f7; } .str { color: #a6e3a1; } .com { color: #6c7086; font-style: italic; } .num { color: #fab387; } .var { color: #f38ba8; }
+  footer { text-align: center; margin-top: 25px; color: #6c7086; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🔓 PHP Obfuscation Decoder</h1>
+    <div class="subtitle">Mendukung: ObfuscatorApp (XOR+Base64). Mendeteksi: ionCube, SourceGuardian, dll.</div>
+  </header>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">📥 Input (Obfuscated Code)</span>
+        <div>
+          <button class="btn" onclick="loadSample()">Contoh</button>
+          <button class="btn" onclick="clearInput()">Bersihkan</button>
+        </div>
+      </div>
+      <textarea id="input" placeholder="Tempel kode PHP yang di-obfuscate di sini..."></textarea>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">📤 Output (Decoded)</span>
+        <div>
+          <button class="btn" onclick="copyOutput()">📋 Salin</button>
+          <button class="btn" onclick="downloadOutput()">💾 Unduh</button>
+        </div>
+      </div>
+      <pre id="output">Hasil decode akan muncul di sini...</pre>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" onclick="decode()">🚀 Decode Sekarang</button>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <footer>
+    <p>⚠️ Gunakan hanya untuk analisis kode yang Anda miliki secara legal. Alat ini tidak dapat membobol enkripsi komersial (ionCube, SourceGuardian).</p>
+  </footer>
+</div>
+
+<script>
+function xorDecode(data, key) {
+  let result = '';
+  const kl = key.length;
+  for (let i = 0; i < data.length; i++) {
+    result += String.fromCharCode(data.charCodeAt(i) ^ key.charCodeAt(i % kl));
+  }
+  return result;
+}
+
+function extractParts(code) {
+  const kMatch = code.match(/\$__k\s*=\s*['"]([^'"]+)['"]/);
+  const pMatch = code.match(/\$__p\s*=\s*['"]([^'"]+)['"]/);
+  if (!kMatch || !pMatch) return null;
+  return { key: kMatch[1], payload: pMatch[1] };
+}
+
+function highlightPHP(code) {
+  let html = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  html = html.replace(/(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)/g, '<span class="com">$1</span>');
+  html = html.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/g, '<span class="str">$1</span>');
+  html = html.replace(/(\$[a-zA-Z_][a-zA-Z0-9_]*)/g, '<span class="var">$1</span>');
+  const keywords = ['function','return','if','else','for','foreach','while','class','new','public','private','protected','static','const','define','defined','true','false','null','echo','print','require','include','require_once','include_once','use','namespace','array','isset','unset','empty','exit','die','try','catch','throw','switch','case','break','continue','as'];
+  keywords.forEach(kw => {
+    const re = new RegExp('\\b(' + kw + ')\\b', 'g');
+    html = html.replace(re, '<span class="kw">$1</span>');
+  });
+  html = html.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="num">$1</span>');
+  return html;
+}
+
+function decode() {
+  const input = document.getElementById('input').value.trim();
+  const output = document.getElementById('output');
+  const status = document.getElementById('status');
+  
+  if (!input) {
+    showStatus('error', '❌ Input kosong! Silakan tempel kode yang akan didecode.');
+    return;
+  }
+  
+  // 1. DETEKSI IONCUBE
+  if (input.includes('ionCube Loader') || input.match(/\/\/004fb/) || input.match(/\/\/00[0-9a-f]{2}/)) {
+    showStatus('warning', `
+      ⚠️ <b>File Terdeteksi sebagai ionCube Encoded</b><br><br>
+      Kode ini dilindungi oleh enkripsi proprietery <b>ionCube</b>. 
+      Metode ini <b>tidak bisa</b> didecode menggunakan JavaScript atau alat sederhana, karena kode telah diubah menjadi bytecode yang hanya bisa dibaca oleh ekstensi C "ionCube Loader".<br><br>
+      <b>Solusi yang disarankan:</b><br>
+      1. Install <a href="https://get-loader.ioncube.com/" target="_blank" style="color:#f9e2af; text-decoration:underline;">ionCube Loader</a> di server PHP Anda untuk <i>menjalankan</i> file ini.<br>
+      2. Hubungi vendor/pembuat script untuk meminta source code asli (unencoded).<br>
+      3. Cari alternatif software open-source yang tidak dienkripsi.
+    `);
+    output.innerHTML = '<span style="color:#6c7086;">// Tidak dapat didecode. File dilindungi ionCube.</span>';
+    output.dataset.raw = '';
+    return;
+  }
+
+  // 2. DETEKSI SOURCEGUARDIAN (IX)
+  if (input.includes('sourceguardian') || input.includes('ixed.') || input.includes('sg_load')) {
+    showStatus('warning', `
+      ⚠️ <b>File Terdeteksi sebagai SourceGuardian Encoded</b><br><br>
+      File ini dilindungi oleh SourceGuardian. Sama seperti ionCube, ini tidak bisa didecode di browser. Anda perlu menginstall ekstensi SourceGuardian di server PHP untuk menjalankannya.
+    `);
+    output.innerHTML = '<span style="color:#6c7086;">// Tidak dapat didecode. File dilindungi SourceGuardian.</span>';
+    output.dataset.raw = '';
+    return;
+  }
+  
+  // 3. PROSES DECODE OBfuscatorApp (XOR + Base64)
+  try {
+    const parts = extractParts(input);
+    if (!parts) {
+      showStatus('error', '❌ Format tidak dikenali.<br>Alat ini hanya mendukung format <b>ObfuscatorApp</b> (menggunakan variabel $__k dan $__p).<br>File ionCube/SourceGuardian tidak didukung.');
+      return;
+    }
+    
+    let raw;
+    try {
+      raw = atob(parts.payload);
+    } catch (e) {
+      showStatus('error', '❌ Gagal melakukan Base64 decode pada payload.');
+      return;
+    }
+    
+    const decoded = xorDecode(raw, parts.key);
+    output.innerHTML = highlightPHP(decoded);
+    output.dataset.raw = decoded;
+    
+    showStatus('success', '✅ Berhasil didecode!', {
+      'Metode': 'XOR + Base64',
+      'Panjang Key': parts.key.length + ' karakter',
+      'Panjang Hasil': decoded.length + ' karakter'
+    });
+  } catch (e) {
+    showStatus('error', '❌ Error: ' + e.message);
+  }
+}
+
+function showStatus(type, message) {
+  const status = document.getElementById('status');
+  status.className = 'status show ' + type;
+  status.innerHTML = message;
+}
+
+function copyOutput() {
+  const raw = document.getElementById('output').dataset.raw;
+  if (!raw) { showStatus('error', '❌ Tidak ada output valid untuk disalin.'); return; }
+  navigator.clipboard.writeText(raw).then(() => {
+    showStatus('success', '✅ Berhasil disalin ke clipboard!');
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = raw; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showStatus('success', '✅ Berhasil disalin!');
+  });
+}
+
+function downloadOutput() {
+  const raw = document.getElementById('output').dataset.raw;
+  if (!raw) { showStatus('error', '❌ Tidak ada output valid untuk diunduh.'); return; }
+  const blob = new Blob([raw], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'decoded_' + Date.now() + '.php';
+  a.click(); URL.revokeObjectURL(url);
+  showStatus('success', '✅ File berhasil diunduh!');
+}
+
+function clearInput() {
+  document.getElementById('input').value = '';
+  document.getElementById('output').innerHTML = 'Hasil decode akan muncul di sini...';
+  document.getElementById('output').dataset.raw = '';
+  document.getElementById('status').className = 'status';
+}
+
+function loadSample() {
+  document.getElementById('input').value = `<?php
+/* Obfuscated by ObfuscatorApp */
+if (!defined('__OBF_FILE_5C214DD3FB88')) { define('__OBF_FILE_5C214DD3FB88', __FILE__); }
+$__src = (static function (): string {
+    $__k = '4a57b5ef800ce1fcd48139d85213ab49';
+    $__p = 'CF5FXxI/b0kSOhAfRRxLTkkZFRweFEkVGB8cHkxPGRQZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlMGBpPGEhLFR0dTkgcS05JPhhNE3gUSBV8UF4EEURYVwQ/Fx4VSEsVHR1OSBxLTkkZFRweFEkVGB8cHkxPGRQZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlMGBpPGEhLFR06Qxk7Rh9EYFBYQBkAXVNbX1YSQkBRUUFRUgRUEApMEH4CCFQVEwVXXRFHUQVMFVtCExQRUV0UFV1FDUACDldFRGlFTUYgC1BdeFRXDUxQQBFHDkJGXFIERxcWWkUSUFUQIhVBCgoHVUxYXFdEXFxAVFAVDUZAGkF2XwNbAgMyEExDEVkPEERXV19ATQVWQRJFXEEBXFhaBlAXFl0ARlZRXQYWQQcAARRMWVJNRFlZXhFSERJYUFcAQV4NW29GRBBTDwRCFQYXFEtZXEwIXBVHQlZPaBRFPkFJFyx6MSMCEFMLBF8BCgpTGEVbUBcYQltdX0EQUUhBCEdSQlgECE1RXA8cEQsMAF1eSFpXAxhBWlQ5QR4UXEwIRkMLWwJGVlFdBhZBBwABRxheVRklSEVuGxMPA1lcRxFUVAdRSAVUUUMQAEJIaUQeFztXXAJRW1dVG0YjZGlrL3R6J2Y1J3t1F0pFTRpDAFFeWF1cTB90YmFsLyN5fGcxdHQnEklGH3FAE0IYXWluGxI7E0VEFRgfHB5MTxkUGUwYGk8YSEsVHR1OSBxLTkkZFRweFEkVGB8cHkxPGRQZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlrFUtCdgoLSF9DBhcRNgIQXDIRTxlJFRgfHB5MTxkUGUwYGk8YSEsVHR1OSBxLTkkZFRweFEkVGB8cHkxPGRQZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFD5BST1CSUUyUFUQEwRFDkMQXFlFE3oLVUVdQlYTRUcZVRRBWA5aBAIYVlkPABEPEERRQEFWWhBdURJFXEEOXU9RTxV1GxUBA15RRQ8RHWxDGBRMWVYZEl1bVl5BQQRbVVAERxcLRkUPVhBECwARNAwLQBhVWksBW0FdQ0pNQlZMQEFMWBcVBgdWEFMWFkUJDg1OXRFHUQVMFVpUQQRMPhkeTj9TB1MMCF1UGEQmfiszK2d9Y2xpJWx9FRgTHR4UXVEHXFkHHUIld31gLDZ0NDw0dWx5FBVEanp9ZWMgNnwZGkESQQdbAQlKH1EWEV4KDAVQFkFbSUMRDjg7HEtoFEUZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlMGBpPGEhLFR0dTkgcS05JGRUcHhRJFRgfHB5MTxkUGUwYGk8YSEsVHTpDGREyCgldVlYTegtWRkZQXRURPhlITBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlMGBpPGEhLFR0dTkgcS05JGRUcHhRJFRgfHB5MTxkUGUwYGk8YSEsVHR1pRU1sQxgUaENcTw1cUBJCWgwSWFwUFlROERURCRhHXxEOEREKEFwYRVtcRFVMQFhSBUJbXxQxfWdCUxAIW0RZDAtCRhcMVUw7E0VESlBDRFoTBxRQWgdaRQ9UEQ9XXhAXChEEBkRdVhFAXAdXW1ZCHWtCHhY+BVBRC1sAAhAXYyYmfignQx0YTU8ZAF1TW19WSUVnfHcue3NFGUVXEQs6BwBXDw0BUBAWfnAqbWF3FhpBHkgZUARTXgxQTUF1eX42MXRBT0QCCBgIMwBdU1tfVgVKE3F7NGcQSxVFRkRMEAcAVw8NARwfeXxsNh8ZEgIFUVIdAj4FUFELWwACEBd0IjwWT0NEFBhNTxkAXVNbX1ZJRXB4bUYZF1oDUVYIGQtpAVQACgpRXBkUbiF9fhUYE0FCSEUUBVBRC1sATh9ndSYuFkpDUgQMCQMJTQM/VlRVCAxRXRxGeHgsYS1PERAQHxkRAgYCXVZUGx4pd3tmeRRNQgZmAVgHaFIFVU8DOlQGA1gIBgAcH2h2eDYfHBIREx0eFF1RB1xZBx1CP31xYkRJEVVSOwELB2wJVAgcCTtXBARdV1EFHRAmcCYnfHUXSkVNGkMAUV5YXVxMH3F3cnIlJxMVFFIEAj0GU1ZnAABTTApsaUseMhFPGUkVGB8cHkxPGRQZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlMGBpPGEhLFR0dTkgcS05JGRUcHhRJFRgfHB5MTxkUPkFJFydNDBIYY0QCEUQVQydbXFRAM0REFR8cHkxPGRQZTBgaTxhISxUdHU5IHEtOSRkVHB4USRUYHxweTE8ZFBlMGBpPGEhLFR0dTkgcS05JGRUcHhRJFRgfHB5MTxkUGUwYPUJJb0ZEEGUQAFVGFwsUUV9XUAdZQVcRRwkHFFpbD1FeFlwKCEsQRQ0BVBRDE1xRUlsZEFBQEkJQEwtETRQIRhcHTQwSEBlZDQIfbEMYFG9ZWlUBGEFaVEEEQl1KFA9aFxdbDBBdQkMCCREVFwVaXFBBXUReWkARVhMQW0sUAlpTB0ZJRkxYVREAEQcRARRLXl5cbhhJElNBDgNQGVcOW0EHWxEPV15DTUURMgsWUV0RQEwHUBVRXl0XB1pNXQ5bREJUFwMYXVUNEVgJDQFQGFNWVQtPGRJXXBNoFEUUFV1YEVBFEVBfEBQMQg5DEFsYXFJSARhAQVQTDgQUTVwEWBlCFTEOXRBzDAFULwQKXUxUQRkAXVNTRF8VERROURNQPUJJRQVQX0MGCxEADBYUTFlWGQhdVEFFEw4UUUtYAEUXFVwRDhhEWAYWVEYAC1pOVF1NDVdbQR0TFgpdVVFBRkMLWQlsGEwQDwBQEAoKUxhDXFYJGFNdQxMOFlxcRhIVQw0VBwMYVFUFDF8DB0RdVhFVTBBNR1cRRQQQR1BbD0YXA1sBRk1DVRFvERpDBURIXVpaBUxcXV9AT2gURT5BSRc2XQBGTFhCBgARCwINWhhSXFcSXVtGWFwPERRMRwRRFwRaF0ZcVUQGF1wPDQ1aXxFWQQ1MFUFFUhUXRxlXDlFSET9FGhhRQgZFUBVDAltUXVxOFwI/Ek05QR4UGRRBZkMDWwEHSlQQIEpyTUhEeFFTQVgWQRUaQkcFDl1bV0gPPUJJRUYYEBBDRVkSFxQOFx5EThMWUlxEHQ4QUxZHDlNDFVQXAxdcWQEGHgsCCkFZXRxREFVZbV9cBQcbfEwIQRoxQQQSTUMeCxFcCmlESBgRExlEGBUaZVsIERRVXQ9eFwNZFgkYU18NEVAPDRcUV0VbXBYYcnxkHhISUVpdB1xUQlYKCE5VXhcMXggQTT4YTRMZRBh3YXUTEhtHXEwIQURMXV9sGEwQQ0URRkNEXExFQwNLF0JFRh0GEUQXVw5YGAFSDEtaWV5MCFAITQdTUQ5AXAdMXF1fDlJEQFZECFYKEUwWA0BZRBBvERpDRBQYc1JKDBhGUUNaERZdV1NbPxceFUVGGBAQQw1FEhNeGxdFX10UFlpAVhwtJmQWVQNGGApBCAoXVUgKEVIJBwFHFllHVAgyFU47E0tNPl1RB1xZB1FNQX1oeTc6YjMgJ3FrYhQQRBgVEhETQUJIRRQFUFELWwBOH3VoKjFuNTYnd31iYB5IGAUbChNBQhQZFEEVGE0VCwkYVUIRCkMVaQBRXlhdXAAQEndpejU9cWtmLmcQSxVFRhgQEENFEUYfGBRcVFVQCl0dFXRrKDZrfGYzemVFGUVXEQsQQ0URRkNEFBgRHBZEX1BcVEEIARRcRhNaRWhRAABRXlUHTRYjOy1gZ3J8dyJxchUYE0BCFBkUQRUXHklFAl1WWQ0AGUEmPH1sbnB2Kn58dRYfQVEdAhRBFRdCFUVGGB8fQwZeCAUNU01DUk0NV1sSVEETDUYzUARTXgxQAU4fdWgqMW4zLS96d2Z9ZiJxeXcWGkBCFEVIQVFSBFwLAxAXdTssZTk2Kn92fmR3O358fnQUTUIAEA9BFRdNGkUAUVxVQwteEkMCW01fVzMAXVNbX1YFShN8bChhaDd7Lih3Z348Jn0nMDcTERETRRgYUVdXWg8HHB5xOXxjPWArLXZ/Zy06cioiN2cfHRMMTQMVEh4cQRdaUloOQllCVgkHS0M6BwBXDw0BUBAWdmEtbGpnf3gvLWN3ayxwYyp6IUEREEwfRVUDBQ1aXRkUfDxxYW1kfSose256PnhyNn0qIh8cEFVMCkZMSxRNX1hXC09bElJfABFHGVkEWFUHR28CXVZZDQBVTkQhbHFlbGw3fWdteH0xN2AeHUEVF0IVGRoYVFUFDF8DS0NxYHhnZjFrcGBuei8yYW0TTRUASw5FRhgQEExKEQ8NElVUWFcZEUtQQBFaDxJBTT4FUFELWwACEBd1OyxlOSclYHlzcmohHxwSERNBQhQZSB0VUwdTDAhdGBcmPXgyPCB1bHBxeDd9Eh4RC0hZFBkUQRUXQhpKRlxRRAIHUBUGRFFKQ1xLblxQVFhdBAYcHnE5fGM9aiQzbH9vLix/QUpEFBgRExkYRBVWVFUIDFEREyRtfjZqOidtZH88KHgoREgUARgIGUQYFRIRHE5CWFZDBEZDQlQQElddURcMUgcPCE0VUEBKDV9bV1UTBBBGVkZBVlgGUG8CXVZZDQBVTkQhbHFlbGYlbWF9bn4gOhMQFEEVF0IVGRoYVFUFDF8DS0NxYHhnZjt5YGZ+bCwjbB4YQQQFVxxeRhgQEExKEQ4KA1xdQkcZBU1BXVxSFQtXWFgNTBoDRhYPX15VB0VUFBELRhhSXF0BMhFBUlsED1EZCUESXxZBFUEDOlkFRRlsQ0QUGBlaShddQRoVbDInZm9xM24QKmExNmsXbUpFF0BDQGtrdGFvIWpuFXlnNTJnHmlBFApfFUIJXlYXSm8RRkNESEQRG1AXS1BGGRc+MXFrYiRnbEV9MTJob2g8I340NCVmfHR3ZjRqemZ+FDxLFB8SQRFoMXA3MH1ia0QtZTIzO2xnd3xrM3lndnR3PjJmdmAuEmpCCFhbGBdYFxFBFURNPhgRExkYRBUaWEASB0ARED5mcjBjIDRjF3g3MWE5ICJrbnhgcDB3ZxVsGkFEEhlHFUdoAVoLEllZXhBNFTkwIWZudGFiQ3BhZmFsIiRrb30yfGMtZ0I7FBAXCxFFFhBDHRE7GhkfMhUSERNFEVdRUQxQF18VQg5MREAQQgpsHm4+HEJQSw1IQXZYQUFfFEpAE2pFB0UJB1tVGEQ5bUFPRBMXFh8ZAFFHXFBeBEoQZmckZ2EnZz5Ba3NiKjVlOS0leX0WbhlbBxUVHhRISw8zXQcVH0ZGBhRRQEQnDENGXlkJGBYcHkRESRIVQAIQXUlAJVxFQghYWxgXHkRMER1pRBQYERdKB0pcQkV3CBAUBBRGGhBZPxhGXVxDBkVKbENEFBgVQFoWUUVGdVoTQgkZRhVHXg8dQRVbQlkTEXUPEUgUHx4UEEQWFRUeFFpoSTM+RV1YEUFFWxgUbzAgYzAmNm8feWdtNGd9fWJnRj8UBgtBElsNVgQKUF9DF18JU1BREwM7F1sFS1ASDBNFEVdRUQxQF0wVQlwXHxdDSxFCCwtHTBEdGUBLVkBYQxUmXUsPa1FSBFwLA1wYFyEkYiNETRRETRNdAV5cXFQbRiB1anFGGRdGVwQVXRkL';
+    $__x = static function (string $d, string $k): string {
+        $o = ''; $kl = strlen($k); $dl = strlen($d);
+        for ($i = 0; $i < $dl; $i++) { $o .= chr(ord($d[$i]) ^ ord($k[$i % $kl])); }
+        return $o;
+    };
+    $__raw = base64_decode($__p, true);
+    return $__x($__raw, $__k);
+})();
+eval('?>' . $__src);`;
+  showStatus('info', '💡 Contoh kode ObfuscatorApp telah dimuat. Klik "Decode Sekarang" untuk memproses.');
+}
+</script>
+</body>
+</html>
