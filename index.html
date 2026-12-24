@@ -3,303 +3,1171 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PHP Obfuscation Decoder</title>
+<title>PHP Loader Studio — Builder, Decryptor, Diff &amp; License RSA</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-1: #0b1120;
+    --bg-2: #17193b;
+    --surface: #151e32;
+    --surface-2: #0d1526;
+    --border: #2b3a55;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --err: #f87171;
+  }
   body {
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background: linear-gradient(135deg, #1e1e2e 0%, #11111b 110%);
-    color: #cdd6f4;
+    background: radial-gradient(circle at top, #1e293b 0%, var(--bg-1) 45%, var(--bg-2) 100%);
+    color: var(--text);
     min-height: 100vh;
-    padding: 20px;
+    padding: clamp(12px, 3vw, 28px);
+    line-height: 1.5;
   }
-  .container { max-width: 1400px; margin: 0 auto; }
+  .container { max-width: 1420px; margin: 0 auto; }
   header {
-    text-align: center;
-    margin-bottom: 25px;
-    padding: 20px;
-    background: rgba(30, 30, 46, 0.6);
-    border-radius: 12px;
-    border: 1px solid #45475a;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: clamp(14px, 2.5vw, 22px);
+    background: rgba(21, 30, 50, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 16px;
   }
   h1 {
-    font-size: 1.8rem;
-    background: linear-gradient(90deg, #89b4fa, #cba6f7);
+    font-size: clamp(1.25rem, 2.5vw, 1.85rem);
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
-  .subtitle { color: #a6adc8; font-size: 0.9rem; margin-top: 6px; }
+  .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: var(--surface-2);
+    padding: 5px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    padding: 9px 15px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 700;
+    transition: all 0.15s;
+  }
+  .tab-btn[aria-selected="true"] {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #071120;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .notice {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: var(--warn);
+    padding: 11px 15px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    margin-bottom: 16px;
+  }
+
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  .hint { font-size: 0.73rem; color: var(--muted); }
+  .input-row { display: flex; gap: 8px; align-items: center; }
+  input[type="text"], input[type="password"], input[type="date"], select {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 11px;
+    border-radius: 8px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.84rem;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.78rem; }
+  .badge {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+    color: var(--muted);
+  }
+  .badge.ok { border-color: rgba(52, 211, 153, 0.5); color: var(--ok); }
+  .badge.warn { border-color: rgba(251, 191, 36, 0.5); color: var(--warn); }
+  .badge.err { border-color: rgba(248, 113, 113, 0.5); color: var(--err); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    background: #24334d;
+    color: var(--text);
+    border: 1px solid #3c5073;
+    padding: 8px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.83rem;
+    font-weight: 600;
+    transition: background 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #314568; }
+  .btn:active { transform: translateY(1px); }
+  .btn-gen { background: #047857; border-color: #10b981; color: #ecfdf5; }
+  .btn-gen:hover { background: #059669; }
+  .btn-primary {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #071120;
+    border: none;
+    padding: 10px 18px;
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+
   .panels {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
-  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) { .panels { grid-template-columns: 1fr; } }
   .panel {
-    background: #1e1e2e;
-    border: 1px solid #45475a;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 12px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
   .panel-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 16px;
-    background: #181825;
-    border-bottom: 1px solid #45475a;
+    gap: 8px;
+    padding: 11px 14px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
   }
-  .panel-title { font-weight: 600; font-size: 0.95rem; color: #89b4fa; }
-  .btn {
-    background: #313244;
-    color: #cdd6f4;
-    border: 1px solid #45475a;
-    padding: 6px 12px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    transition: all 0.2s;
-  }
-  .btn:hover { background: #45475a; border-color: #585b70; }
-  .btn-primary {
-    background: linear-gradient(90deg, #89b4fa, #cba6f7);
-    color: #1e1e2e;
-    border: none;
-    font-weight: 600;
-    padding: 10px 20px;
-    font-size: 0.95rem;
-  }
-  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+  .panel-title { font-size: 0.88rem; font-weight: 700; color: var(--accent); }
+  .panel-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
   textarea, pre {
     width: 100%;
-    min-height: 450px;
-    background: #11111b;
-    color: #cdd6f4;
+    min-height: 360px;
+    max-height: 65vh;
+    background: var(--surface-2);
+    color: var(--text);
     border: none;
-    padding: 16px;
-    font-family: 'Consolas', 'Monaco', monospace;
-    font-size: 0.85rem;
-    line-height: 1.5;
-    resize: vertical;
+    padding: 14px;
+    font-family: ui-monospace, Consolas, Monaco, monospace;
+    font-size: 0.82rem;
+    line-height: 1.55;
     outline: none;
   }
-  pre {
-    margin: 0;
-    overflow: auto;
+  textarea { resize: vertical; }
+  pre { overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+  .diff-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .diff-scroll { max-height: 64vh; overflow: auto; background: var(--surface-2); }
+  table.diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: ui-monospace, Consolas, Monaco, monospace;
+    font-size: 0.8rem;
+    table-layout: fixed;
+  }
+  table.diff-table th {
+    position: sticky;
+    top: 0;
+    background: #101a2e;
+    color: var(--accent);
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    z-index: 1;
+  }
+  table.diff-table td {
+    padding: 3px 10px;
+    vertical-align: top;
     white-space: pre-wrap;
     word-break: break-word;
+    border-bottom: 1px solid rgba(43, 58, 85, 0.35);
   }
-  .controls { display: flex; gap: 10px; justify-content: center; margin: 20px 0; flex-wrap: wrap; }
-  .status { padding: 15px; border-radius: 8px; margin-top: 15px; font-size: 0.9rem; display: none; line-height: 1.6; }
+  td.ln {
+    width: 52px;
+    color: var(--muted);
+    text-align: right;
+    user-select: none;
+    border-right: 1px solid rgba(43, 58, 85, 0.45);
+  }
+  tr.same td.code { color: #cbd5e1; }
+  tr.diff td.code { background: rgba(248, 113, 113, 0.14); color: #fecaca; }
+  tr.only-left td.left-code { background: rgba(251, 191, 36, 0.15); color: #fde68a; }
+  tr.only-right td.right-code { background: rgba(52, 211, 153, 0.15); color: #a7f3d0; }
+
+  .status {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 0.87rem;
+    display: none;
+  }
   .status.show { display: block; }
-  .status.success { background: rgba(166, 227, 161, 0.1); border: 1px solid #a6e3a1; color: #a6e3a1; }
-  .status.error { background: rgba(243, 139, 168, 0.1); border: 1px solid #f38ba8; color: #f38ba8; }
-  .status.warning { background: rgba(249, 226, 175, 0.1); border: 1px solid #f9e2af; color: #f9e2af; }
-  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
-  .info-item { background: rgba(49, 50, 68, 0.5); padding: 8px 12px; border-radius: 6px; font-size: 0.8rem; }
-  .info-item span { color: #f9e2af; font-weight: 600; }
-  .kw { color: #cba6f7; } .str { color: #a6e3a1; } .com { color: #6c7086; font-style: italic; } .num { color: #fab387; } .var { color: #f38ba8; }
-  footer { text-align: center; margin-top: 25px; color: #6c7086; font-size: 0.8rem; }
+  .status.ok { background: rgba(16, 185, 129, 0.12); border: 1px solid var(--ok); color: var(--ok); }
+  .status.err { background: rgba(239, 68, 68, 0.12); border: 1px solid var(--err); color: var(--err); }
+  .status.info { background: rgba(56, 189, 248, 0.12); border: 1px solid var(--accent); color: #bae6fd; }
+
+  footer { text-align: center; margin-top: 24px; color: var(--muted); font-size: 0.78rem; }
 </style>
 </head>
 <body>
 <div class="container">
   <header>
-    <h1>🔓 PHP Obfuscation Decoder</h1>
-    <div class="subtitle">Mendukung: ObfuscatorApp (XOR+Base64). Mendeteksi: ionCube, SourceGuardian, dll.</div>
+    <div>
+      <h1>PHP Loader Studio</h1>
+      <div class="subtitle">Builder • Decryptor • Diff • License RSA • Web Crypto API</div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Navigasi Studio">
+      <button class="tab-btn" id="tab-builder" role="tab" aria-selected="true" aria-controls="panel-builder" type="button" onclick="switchTab('builder')">Builder</button>
+      <button class="tab-btn" id="tab-decryptor" role="tab" aria-selected="false" aria-controls="panel-decryptor" type="button" onclick="switchTab('decryptor')">Decryptor</button>
+      <button class="tab-btn" id="tab-diff" role="tab" aria-selected="false" aria-controls="panel-diff" type="button" onclick="switchTab('diff')">Diff</button>
+      <button class="tab-btn" id="tab-license" role="tab" aria-selected="false" aria-controls="panel-license" type="button" onclick="switchTab('license')">License RSA</button>
+    </nav>
   </header>
 
-  <div class="panels">
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-title">📥 Input (Obfuscated Code)</span>
-        <div>
-          <button class="btn" onclick="loadSample()">Contoh</button>
-          <button class="btn" onclick="clearInput()">Bersihkan</button>
-        </div>
-      </div>
-      <textarea id="input" placeholder="Tempel kode PHP yang di-obfuscate di sini..."></textarea>
+  <!-- TAB BUILDER -->
+  <section class="tab-panel active" id="panel-builder" role="tabpanel" aria-labelledby="tab-builder">
+    <div class="notice">
+      <strong>HMAC Metadata Binding:</strong> Daftar domain dan timestamp kedaluwarsa diikat ke dalam <code>HMAC-SHA256</code>. Mengubahnya di file loader akan memicu <code>Integrity check failed</code>.
     </div>
 
-    <div class="panel">
-      <div class="panel-header">
-        <span class="panel-title">📤 Output (Decoded)</span>
-        <div>
-          <button class="btn" onclick="copyOutput()">📋 Salin</button>
-          <button class="btn" onclick="downloadOutput()">💾 Unduh</button>
+    <div class="toolbar">
+      <div class="field">
+        <label for="keyMode">Mode Penyimpanan Kunci</label>
+        <select id="keyMode" onchange="toggleEnvInput()">
+          <option value="embedded">Embedded (XOR dinamis di file PHP)</option>
+          <option value="env">External Env Key (getenv / $_SERVER)</option>
+        </select>
+      </div>
+      <div class="field" id="envNameField" style="display:none;">
+        <label for="envVarName">Nama Environment Variable</label>
+        <input type="text" id="envVarName" value="APP_PHP_LOADER_KEY">
+      </div>
+      <div class="field">
+        <label for="buildKey">Kunci Rahasia (min. 16 karakter)</label>
+        <div class="input-row">
+          <input type="password" id="buildKey" autocomplete="off" placeholder="Minimal 16 karakter">
+          <button class="btn" type="button" onclick="toggleVis('buildKey')">Lihat</button>
+          <button class="btn btn-gen" type="button" onclick="generateKey()">Acak</button>
         </div>
       </div>
-      <pre id="output">Hasil decode akan muncul di sini...</pre>
+      <div class="field">
+        <label for="allowedDomains">Domain Diizinkan (Opsional)</label>
+        <input type="text" id="allowedDomains" placeholder="contoh.com, *.domain.my.id">
+        <span class="hint">Pisahkan koma. Kosongkan untuk semua domain.</span>
+      </div>
+      <div class="field">
+        <label for="expiresDate">Tanggal Kedaluwarsa UTC (Opsional)</label>
+        <input type="date" id="expiresDate">
+        <span class="hint">Berlaku sampai 23:59:59 UTC.</span>
+      </div>
     </div>
-  </div>
 
-  <div class="controls">
-    <button class="btn btn-primary" onclick="decode()">🚀 Decode Sekarang</button>
-  </div>
+    <div class="meta-bar">
+      <div class="badges">
+        <span class="badge" id="bKeyLen">Kunci: 0</span>
+        <span class="badge" id="bBuildDom">Domain: bebas</span>
+        <span class="badge" id="bBuildExp">Expiry: permanen</span>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" onclick="sendToDecryptor()">Uji di Decryptor</button>
+        <button class="btn btn-primary" type="button" onclick="buildProtectedPhp()">Bangun Loader PHP</button>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Kode PHP Asli</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="clearBuilder()">Bersihkan</button>
+          </div>
+        </div>
+        <textarea id="buildInput" placeholder="<?php&#10;echo 'Hello World';&#10;?&gt;"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Hasil Loader PHP</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="copyText('buildOutput')">Salin</button>
+            <button class="btn" type="button" onclick="downloadText('buildOutput', 'loader')">Unduh .php</button>
+          </div>
+        </div>
+        <pre id="buildOutput">Hasil loader akan muncul di sini...</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB DECRYPTOR -->
+  <section class="tab-panel" id="panel-decryptor" role="tabpanel" aria-labelledby="tab-decryptor">
+    <div class="notice">
+      <strong>Audit Aman:</strong> Decryptor memverifikasi HMAC lalu mendekripsi AES-256-CBC <strong>tanpa <code>eval()</code></strong>.
+    </div>
+
+    <div class="toolbar">
+      <div class="field">
+        <label for="decKey">Kunci Rahasia (opsional jika XOR embedded)</label>
+        <div class="input-row">
+          <input type="password" id="decKey" autocomplete="off" placeholder="Kosongkan untuk coba XOR embedded">
+          <button class="btn" type="button" onclick="toggleVis('decKey')">Lihat</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="simHost">Simulasi Host (opsional)</label>
+        <input type="text" id="simHost" placeholder="contoh: example.com">
+      </div>
+      <div class="field">
+        <label for="fileInput">Muat File Loader (.php)</label>
+        <input type="file" id="fileInput" accept=".php,.txt" style="color:var(--muted);font-size:0.82rem;padding-top:7px;">
+      </div>
+    </div>
+
+    <div class="meta-bar">
+      <div class="badges">
+        <span class="badge" id="mPayload">Payload: -</span>
+        <span class="badge" id="mKeySrc">Kunci: -</span>
+        <span class="badge" id="mDomain">Domain: -</span>
+        <span class="badge" id="mExpiry">Expiry: -</span>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" onclick="inspectLoader()">Deteksi Metadata</button>
+        <button class="btn" type="button" onclick="openDiffTab()">Bandingkan Diff</button>
+        <button class="btn btn-primary" type="button" onclick="decryptLoader()">Dekripsi Sekarang</button>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Kode Loader PHP (Input)</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="clearDecryptor()">Bersihkan</button>
+          </div>
+        </div>
+        <textarea id="decInput" placeholder="Tempel isi file loader_*.php di sini..."></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Hasil Dekripsi (Tanpa Eval)</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="copyText('decOutput')">Salin</button>
+            <button class="btn" type="button" onclick="downloadText('decOutput', 'decrypted')">Unduh .php</button>
+          </div>
+        </div>
+        <pre id="decOutput">Hasil dekripsi akan muncul di sini...</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB DIFF -->
+  <section class="tab-panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff">
+    <div class="toolbar">
+      <div class="field">
+        <label class="check-row">
+          <input type="checkbox" id="normLineEndings" checked onchange="renderDiff()">
+          Normalisasi CRLF ke LF
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="ignoreTrailingSpace" onchange="renderDiff()">
+          Abaikan spasi di akhir baris
+        </label>
+      </div>
+      <div class="field">
+        <label for="diffOriginalFile">Muat Kode Asli Pembanding (.php)</label>
+        <input type="file" id="diffOriginalFile" accept=".php,.txt" style="color:var(--muted);font-size:0.82rem;padding-top:7px;">
+      </div>
+      <div class="field">
+        <label>Sumber Perbandingan</label>
+        <div class="actions">
+          <button class="btn" type="button" onclick="syncDiffFromStudio()">Ambil dari Builder &amp; Decryptor</button>
+          <button class="btn btn-primary" type="button" onclick="renderDiff()">Hitung Ulang Diff</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta-bar">
+      <div class="badges">
+        <span class="badge" id="dVerdict">Status: belum dihitung</span>
+        <span class="badge" id="dSame">Sama: 0</span>
+        <span class="badge" id="dDiff">Berbeda: 0</span>
+        <span class="badge" id="dOnly">Hanya satu sisi: 0</span>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" onclick="toggleDiffSourceEditor()">Edit Teks Sumber Diff</button>
+      </div>
+    </div>
+
+    <div class="panels" id="diffEditorPanels" style="display:none;margin-bottom:14px;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Sumber Kiri (Kode Asli)</span></div>
+        <textarea id="diffLeftText" style="min-height:220px;" oninput="renderDiff()"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Sumber Kanan (Hasil Dekripsi)</span></div>
+        <textarea id="diffRightText" style="min-height:220px;" oninput="renderDiff()"></textarea>
+      </div>
+    </div>
+
+    <div class="diff-box">
+      <div class="diff-scroll">
+        <table class="diff-table" aria-label="Perbandingan side-by-side">
+          <thead>
+            <tr>
+              <th style="width:52px;">#</th>
+              <th>Kode Asli (Builder)</th>
+              <th style="width:52px;">#</th>
+              <th>Hasil Dekripsi (Decryptor)</th>
+            </tr>
+          </thead>
+          <tbody id="diffBody">
+            <tr><td colspan="4" style="padding:16px;color:var(--muted);">Belum ada data untuk dibandingkan.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB LICENSE RSA -->
+  <section class="tab-panel" id="panel-license" role="tabpanel" aria-labelledby="tab-license">
+    <div class="notice">
+      <strong>Pemisahan Payload &amp; Lisensi:</strong> Terbitkan token bertanda tangan RSA-2048 yang mengikat <code>payload_sha256</code>. Saat masa berlaku habis, cukup terbitkan token baru tanpa mengenkripsi ulang kode.
+    </div>
+
+    <div class="toolbar">
+      <div class="field">
+        <label for="licId">License ID</label>
+        <input type="text" id="licId" value="LIC-2026-001">
+      </div>
+      <div class="field">
+        <label for="licDomains">Domain Lisensi (Opsional)</label>
+        <input type="text" id="licDomains" placeholder="contoh.com, *.domain.my.id">
+      </div>
+      <div class="field">
+        <label for="licExpiry">Tanggal Kedaluwarsa UTC</label>
+        <input type="date" id="licExpiry">
+      </div>
+      <div class="field">
+        <label for="licPayloadFile">File Payload / Loader (untuk SHA-256)</label>
+        <input type="file" id="licPayloadFile" style="color:var(--muted);font-size:0.82rem;padding-top:7px;">
+      </div>
+    </div>
+
+    <div class="meta-bar">
+      <div class="badges">
+        <span class="badge" id="lShaBadge">SHA-256: belum dihitung</span>
+        <span class="badge" id="lVerifyBadge">Verifikasi: -</span>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" onclick="hashBuilderOutput()">SHA-256 dari Builder</button>
+        <button class="btn btn-gen" type="button" onclick="generateRsaKeys()">Generate RSA-2048</button>
+        <button class="btn btn-primary" type="button" onclick="issueLicenseToken()">Issue Token</button>
+        <button class="btn" type="button" onclick="verifyLicenseToken()">Verify Token</button>
+      </div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Private Key (PEM — Simpan Rahasia)</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="copyText('rsaPrivPem')">Salin</button>
+            <button class="btn" type="button" onclick="downloadText('rsaPrivPem', 'private', 'pem')">Unduh .pem</button>
+          </div>
+        </div>
+        <textarea id="rsaPrivPem" style="min-height:190px;" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+        <div class="panel-header" style="border-top:1px solid var(--border);">
+          <span class="panel-title">Public Key (PEM — Untuk Verifier)</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="copyText('rsaPubPem')">Salin</button>
+            <button class="btn" type="button" onclick="downloadText('rsaPubPem', 'public', 'pem')">Unduh .pem</button>
+          </div>
+        </div>
+        <textarea id="rsaPubPem" style="min-height:160px;" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Payload SHA-256 &amp; Token Lisensi</span>
+          <div class="panel-actions">
+            <button class="btn" type="button" onclick="copyText('licToken')">Salin Token</button>
+            <button class="btn" type="button" onclick="downloadText('licToken', 'license', 'token')">Unduh .token</button>
+          </div>
+        </div>
+        <div style="padding:12px;background:var(--surface-2);border-bottom:1px solid var(--border);">
+          <div class="input-row">
+            <input type="text" id="licPayloadSha" placeholder="payload_sha256 (64 hex chars)">
+            <input type="text" id="licVerifyHost" placeholder="Host uji (opsional)" style="max-width:210px;">
+          </div>
+        </div>
+        <textarea id="licToken" style="min-height:180px;" placeholder="Token lisensi: base64url(claims).base64url(signature)"></textarea>
+        <div class="panel-header" style="border-top:1px solid var(--border);">
+          <span class="panel-title">Hasil Decode / Verifikasi</span>
+        </div>
+        <pre id="licVerifyOutput" style="min-height:140px;">Hasil verifikasi akan muncul di sini...</pre>
+      </div>
+    </div>
+  </section>
 
   <div id="status" class="status"></div>
-
-  <footer>
-    <p>⚠️ Gunakan hanya untuk analisis kode yang Anda miliki secara legal. Alat ini tidak dapat membobol enkripsi komersial (ionCube, SourceGuardian).</p>
-  </footer>
+  <footer>PHP Loader Studio • HMAC-Bound Metadata • RSA-2048 License Tokens • Web Crypto API</footer>
 </div>
 
 <script>
-function xorDecode(data, key) {
-  let result = '';
-  const kl = key.length;
-  for (let i = 0; i < data.length; i++) {
-    result += String.fromCharCode(data.charCodeAt(i) ^ key.charCodeAt(i % kl));
-  }
-  return result;
-}
+const buildKeyEl = document.getElementById('buildKey');
+const domainsEl = document.getElementById('allowedDomains');
+const expiryEl = document.getElementById('expiresDate');
+const decInputEl = document.getElementById('decInput');
+const decKeyEl = document.getElementById('decKey');
+const diffLeftEl = document.getElementById('diffLeftText');
+const diffRightEl = document.getElementById('diffRightText');
 
-function extractParts(code) {
-  const kMatch = code.match(/\$__k\s*=\s*['"]([^'"]+)['"]/);
-  const pMatch = code.match(/\$__p\s*=\s*['"]([^'"]+)['"]/);
-  if (!kMatch || !pMatch) return null;
-  return { key: kMatch[1], payload: pMatch[1] };
-}
+let lastBuiltSource = '';
+let lastDecryptedSource = '';
 
-function highlightPHP(code) {
-  let html = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  html = html.replace(/(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)/g, '<span class="com">$1</span>');
-  html = html.replace(/('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")/g, '<span class="str">$1</span>');
-  html = html.replace(/(\$[a-zA-Z_][a-zA-Z0-9_]*)/g, '<span class="var">$1</span>');
-  const keywords = ['function','return','if','else','for','foreach','while','class','new','public','private','protected','static','const','define','defined','true','false','null','echo','print','require','include','require_once','include_once','use','namespace','array','isset','unset','empty','exit','die','try','catch','throw','switch','case','break','continue','as'];
-  keywords.forEach(kw => {
-    const re = new RegExp('\\b(' + kw + ')\\b', 'g');
-    html = html.replace(re, '<span class="kw">$1</span>');
+[buildKeyEl, domainsEl, expiryEl].forEach(el => {
+  el.addEventListener('input', updateBuildBadges);
+  el.addEventListener('change', updateBuildBadges);
+});
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  decInputEl.value = await file.text();
+  inspectLoader();
+});
+
+document.getElementById('diffOriginalFile').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  diffLeftEl.value = await file.text();
+  lastBuiltSource = diffLeftEl.value;
+  renderDiff();
+});
+
+document.getElementById('licPayloadFile').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const buf = await file.arrayBuffer();
+  const hex = await sha256Hex(new Uint8Array(buf));
+  setPayloadSha(hex);
+  setStatus('ok', `SHA-256 dihitung dari file ${file.name}.`);
+});
+
+decInputEl.addEventListener('input', () => {
+  clearTimeout(window._decTimer);
+  window._decTimer = setTimeout(inspectLoader, 180);
+});
+
+function switchTab(tab) {
+  ['builder', 'decryptor', 'diff', 'license'].forEach(t => {
+    const active = t === tab;
+    document.getElementById(`tab-${t}`).setAttribute('aria-selected', String(active));
+    document.getElementById(`panel-${t}`).classList.toggle('active', active);
   });
-  html = html.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="num">$1</span>');
-  return html;
+  if (tab === 'decryptor') inspectLoader();
+  if (tab === 'diff') {
+    if (!diffLeftEl.value && lastBuiltSource) diffLeftEl.value = lastBuiltSource;
+    if (!diffRightEl.value && lastDecryptedSource) diffRightEl.value = lastDecryptedSource;
+    renderDiff();
+  }
 }
 
-function decode() {
-  const input = document.getElementById('input').value.trim();
-  const output = document.getElementById('output');
-  const status = document.getElementById('status');
-  
-  if (!input) {
-    showStatus('error', '❌ Input kosong! Silakan tempel kode yang akan didecode.');
-    return;
-  }
-  
-  // 1. DETEKSI IONCUBE
-  if (input.includes('ionCube Loader') || input.match(/\/\/004fb/) || input.match(/\/\/00[0-9a-f]{2}/)) {
-    showStatus('warning', `
-      ⚠️ <b>File Terdeteksi sebagai ionCube Encoded</b><br><br>
-      Kode ini dilindungi oleh enkripsi proprietery <b>ionCube</b>. 
-      Metode ini <b>tidak bisa</b> didecode menggunakan JavaScript atau alat sederhana, karena kode telah diubah menjadi bytecode yang hanya bisa dibaca oleh ekstensi C "ionCube Loader".<br><br>
-      <b>Solusi yang disarankan:</b><br>
-      1. Install <a href="https://get-loader.ioncube.com/" target="_blank" style="color:#f9e2af; text-decoration:underline;">ionCube Loader</a> di server PHP Anda untuk <i>menjalankan</i> file ini.<br>
-      2. Hubungi vendor/pembuat script untuk meminta source code asli (unencoded).<br>
-      3. Cari alternatif software open-source yang tidak dienkripsi.
-    `);
-    output.innerHTML = '<span style="color:#6c7086;">// Tidak dapat didecode. File dilindungi ionCube.</span>';
-    output.dataset.raw = '';
-    return;
-  }
+function toggleVis(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
 
-  // 2. DETEKSI SOURCEGUARDIAN (IX)
-  if (input.includes('sourceguardian') || input.includes('ixed.') || input.includes('sg_load')) {
-    showStatus('warning', `
-      ⚠️ <b>File Terdeteksi sebagai SourceGuardian Encoded</b><br><br>
-      File ini dilindungi oleh SourceGuardian. Sama seperti ionCube, ini tidak bisa didecode di browser. Anda perlu menginstall ekstensi SourceGuardian di server PHP untuk menjalankannya.
-    `);
-    output.innerHTML = '<span style="color:#6c7086;">// Tidak dapat didecode. File dilindungi SourceGuardian.</span>';
-    output.dataset.raw = '';
-    return;
+function toggleEnvInput() {
+  const mode = document.getElementById('keyMode').value;
+  document.getElementById('envNameField').style.display = mode === 'env' ? 'flex' : 'none';
+}
+
+function parseDomains(raw) {
+  const list = raw
+    .split(',')
+    .map(d => d.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].replace(/:\d+$/, ''))
+    .filter(Boolean);
+  return [...new Set(list)].sort();
+}
+
+function getExpiryUnixUtc(dateStr) {
+  if (!dateStr) return 0;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return (y && m && d) ? Math.floor(Date.UTC(y, m - 1, d, 23, 59, 59) / 1000) : 0;
+}
+
+function canonicalMetaBytes(domains, expiresTs) {
+  return new TextEncoder().encode(`domains=${JSON.stringify(domains)}|expires=${Number(expiresTs) || 0}`);
+}
+
+function updateBuildBadges() {
+  const len = buildKeyEl.value.length;
+  document.getElementById('bKeyLen').textContent = `Kunci: ${len} (${len >= 16 ? 'OK' : 'kurang'})`;
+  const doms = parseDomains(domainsEl.value);
+  document.getElementById('bBuildDom').textContent = doms.length ? `Domain: ${doms.length} aturan` : 'Domain: bebas';
+  document.getElementById('bBuildExp').textContent = expiryEl.value ? `Expiry: ${expiryEl.value} UTC` : 'Expiry: permanen';
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToBytes(hex) {
+  const clean = hex.trim();
+  if (clean.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(clean)) return null;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
   }
-  
-  // 3. PROSES DECODE OBfuscatorApp (XOR + Base64)
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64.trim());
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function bytesToB64Url(bytes) {
+  return bytesToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64UrlToBytes(str) {
+  let b64 = str.trim().replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  return base64ToBytes(b64);
+}
+
+async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return bytesToHex(new Uint8Array(digest));
+}
+
+function toPem(derBuffer, label) {
+  const b64 = bytesToBase64(new Uint8Array(derBuffer));
+  const lines = b64.match(/.{1,64}/g) || [];
+  return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`;
+}
+
+function fromPem(pem, label) {
+  const clean = pem
+    .replace(new RegExp(`-----BEGIN ${label}-----`, 'g'), '')
+    .replace(new RegExp(`-----END ${label}-----`, 'g'), '')
+    .replace(/\s+/g, '');
+  return base64ToBytes(clean);
+}
+
+function escapePhpSingleQuote(str) {
+  return str.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+async function deriveEncAndMac(secret, salt) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'PBKDF2' }, false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, baseKey, 512);
+  const bytes = new Uint8Array(bits);
+  return { encKey: bytes.slice(0, 32), macKey: bytes.slice(32, 64) };
+}
+
+async function encryptWithBoundHmac(plainText, password, domains, expiresTs) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const { encKey, macKey } = await deriveEncAndMac(password, salt);
+
+  const aesKey = await crypto.subtle.importKey('raw', encKey, { name: 'AES-CBC' }, false, ['encrypt']);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, aesKey, new TextEncoder().encode(plainText)));
+
+  const metaBytes = canonicalMetaBytes(domains, expiresTs);
+  const macInput = new Uint8Array(salt.length + iv.length + cipher.length + metaBytes.length);
+  macInput.set(salt, 0);
+  macInput.set(iv, salt.length);
+  macInput.set(cipher, salt.length + iv.length);
+  macInput.set(metaBytes, salt.length + iv.length + cipher.length);
+
+  const hmacKey = await crypto.subtle.importKey('raw', macKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', hmacKey, macInput));
+
+  const payload = new Uint8Array(salt.length + iv.length + cipher.length + mac.length);
+  payload.set(salt, 0);
+  payload.set(iv, salt.length);
+  payload.set(cipher, salt.length + iv.length);
+  payload.set(mac, salt.length + iv.length + cipher.length);
+  return bytesToBase64(payload);
+}
+
+async function buildProtectedPhp() {
+  const source = document.getElementById('buildInput').value;
+  const key = buildKeyEl.value;
+  const mode = document.getElementById('keyMode').value;
+  const envName = document.getElementById('envVarName').value.trim() || 'APP_PHP_LOADER_KEY';
+  const domains = parseDomains(domainsEl.value);
+  const expiresTs = getExpiryUnixUtc(expiryEl.value);
+
+  if (!source.trim()) return setStatus('err', 'Kode PHP asli masih kosong.');
+  if (key.length < 16) return setStatus('err', 'Gunakan kunci minimal 16 karakter.');
+
+  setStatus('info', 'Mengenkripsi payload & mengikat metadata ke HMAC...');
   try {
-    const parts = extractParts(input);
-    if (!parts) {
-      showStatus('error', '❌ Format tidak dikenali.<br>Alat ini hanya mendukung format <b>ObfuscatorApp</b> (menggunakan variabel $__k dan $__p).<br>File ionCube/SourceGuardian tidak didukung.');
-      return;
+    const payloadB64 = await encryptWithBoundHmac(source, key, domains, expiresTs);
+
+    let keyResolverPhp = '';
+    if (mode === 'env') {
+      const safeEnv = escapePhpSingleQuote(envName);
+      keyResolverPhp = `\n$__secret = getenv('${safeEnv}') ?: ($_SERVER['${safeEnv}'] ?? '');\nif (!is_string($__secret) || $__secret === '') { http_response_code(500); exit('Missing runtime key'); }`;
+    } else {
+      const xs = crypto.getRandomValues(new Uint8Array(16));
+      const kb = new TextEncoder().encode(key);
+      const xk = new Uint8Array(kb.length);
+      for (let i = 0; i < kb.length; i++) xk[i] = kb[i] ^ xs[i % xs.length];
+      keyResolverPhp = `\n$__xs = hex2bin('${bytesToHex(xs)}');\n$__xk = hex2bin('${bytesToHex(xk)}');\n$__secret = '';\nfor ($__i = 0, $__n = strlen($__xk); $__i < $__n; $__i++) { $__secret .= chr(ord($__xk[$__i]) ^ ord($__xs[$__i % strlen($__xs)])); }`;
     }
-    
-    let raw;
-    try {
-      raw = atob(parts.payload);
-    } catch (e) {
-      showStatus('error', '❌ Gagal melakukan Base64 decode pada payload.');
-      return;
-    }
-    
-    const decoded = xorDecode(raw, parts.key);
-    output.innerHTML = highlightPHP(decoded);
-    output.dataset.raw = decoded;
-    
-    showStatus('success', '✅ Berhasil didecode!', {
-      'Metode': 'XOR + Base64',
-      'Panjang Key': parts.key.length + ' karakter',
-      'Panjang Hasil': decoded.length + ' karakter'
-    });
-  } catch (e) {
-    showStatus('error', '❌ Error: ' + e.message);
+
+    const domainsPhpArray = domains.map(d => `'${escapePhpSingleQuote(d)}'`).join(', ');
+    const domainCheckPhp = domains.length
+      ? `\n$__host = preg_replace('/:\\d+$/', '', trim(strtolower((string)($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? ''))));\n$__domainOk = false;\nforeach ($__allowedDomains as $__rule) {\n    if (substr($__rule, 0, 2) === '*.') {\n        $__suffix = substr($__rule, 1);\n        $__sufLen = strlen($__suffix);\n        if ($__host !== substr($__rule, 2) && strlen($__host) > $__sufLen && substr($__host, -$__sufLen) === $__suffix) { $__domainOk = true; break; }\n    } elseif ($__host === $__rule) { $__domainOk = true; break; }\n}\nif (!$__domainOk) { http_response_code(403); exit('Domain not authorized'); }`
+      : '';
+
+    const expiryCheckPhp = expiresTs > 0
+      ? `\nif (time() > $__expiresAt) { http_response_code(403); exit('License expired'); }`
+      : '';
+
+    const phpCode = `<?php\ndeclare(strict_types=1);\n\n$__payloadB64 = '${payloadB64}';\n$__allowedDomains = [${domainsPhpArray}];\n$__expiresAt = ${expiresTs};\n\n$__raw = base64_decode($__payloadB64, true);\nif ($__raw === false || strlen($__raw) < 64) { http_response_code(500); exit('Invalid payload'); }\n\n$__salt = substr($__raw, 0, 16);\n$__iv = substr($__raw, 16, 16);\n$__macExpected = substr($__raw, -32);\n$__cipher = substr($__raw, 32, -32);${keyResolverPhp}\n\n$__normDomains = array_values(array_unique(array_map('strtolower', $__allowedDomains)));\nsort($__normDomains, SORT_STRING);\n$__meta = 'domains=' . json_encode($__normDomains, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '|expires=' . (int)$__expiresAt;\n$__macData = $__salt . $__iv . $__cipher . $__meta;\n\n$__derived = hash_pbkdf2('sha256', $__secret, $__salt, 100000, 64, true);\n$__encKey = substr($__derived, 0, 32);\n$__macKey = substr($__derived, 32, 32);\n$__macActual = hash_hmac('sha256', $__macData, $__macKey, true);\nif (!hash_equals($__macExpected, $__macActual)) { http_response_code(500); exit('Integrity check failed'); }${domainCheckPhp}${expiryCheckPhp}\n\n$__plain = openssl_decrypt($__cipher, 'AES-256-CBC', $__encKey, OPENSSL_RAW_DATA, $__iv);\nif ($__plain === false) { http_response_code(500); exit('Decryption failed'); }\n\neval('?>' . $__plain);\nunset($__payloadB64, $__allowedDomains, $__expiresAt, $__raw, $__salt, $__iv, $__macExpected, $__cipher, $__normDomains, $__meta, $__macData, $__secret, $__derived, $__encKey, $__macKey, $__macActual, $__plain);\n`;
+
+    const out = document.getElementById('buildOutput');
+    out.textContent = phpCode;
+    out.dataset.raw = phpCode;
+    lastBuiltSource = source;
+    diffLeftEl.value = source;
+
+    const sha = await sha256Hex(new TextEncoder().encode(phpCode));
+    setPayloadSha(sha);
+    setStatus('ok', 'Loader PHP berhasil dibuat & SHA-256 disinkronkan ke tab License RSA.');
+  } catch (err) {
+    setStatus('err', 'Gagal membangun loader: ' + err.message);
   }
 }
 
-function showStatus(type, message) {
-  const status = document.getElementById('status');
-  status.className = 'status show ' + type;
-  status.innerHTML = message;
+function setPayloadSha(hex) {
+  document.getElementById('licPayloadSha').value = hex;
+  const badge = document.getElementById('lShaBadge');
+  badge.textContent = hex ? `SHA-256: ${hex.slice(0, 12)}...` : 'SHA-256: belum dihitung';
+  badge.className = 'badge ' + (hex ? 'ok' : '');
 }
 
-function copyOutput() {
-  const raw = document.getElementById('output').dataset.raw;
-  if (!raw) { showStatus('error', '❌ Tidak ada output valid untuk disalin.'); return; }
-  navigator.clipboard.writeText(raw).then(() => {
-    showStatus('success', '✅ Berhasil disalin ke clipboard!');
-  }).catch(() => {
-    const ta = document.createElement('textarea');
-    ta.value = raw; document.body.appendChild(ta); ta.select();
-    document.execCommand('copy'); document.body.removeChild(ta);
-    showStatus('success', '✅ Berhasil disalin!');
-  });
+async function hashBuilderOutput() {
+  const raw = document.getElementById('buildOutput').dataset.raw;
+  if (!raw) return setStatus('err', 'Belum ada hasil loader di tab Builder.');
+  const sha = await sha256Hex(new TextEncoder().encode(raw));
+  setPayloadSha(sha);
+  setStatus('ok', 'SHA-256 diambil dari hasil Builder.');
 }
 
-function downloadOutput() {
-  const raw = document.getElementById('output').dataset.raw;
-  if (!raw) { showStatus('error', '❌ Tidak ada output valid untuk diunduh.'); return; }
-  const blob = new Blob([raw], { type: 'text/plain' });
+async function generateRsaKeys() {
+  setStatus('info', 'Generating RSA-2048 keypair...');
+  try {
+    const keyPair = await crypto.subtle.generateKey(
+      {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256'
+      },
+      true,
+      ['sign', 'verify']
+    );
+    const privDer = await crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
+    const pubDer = await crypto.subtle.exportKey('spki', keyPair.publicKey);
+    document.getElementById('rsaPrivPem').value = toPem(privDer, 'PRIVATE KEY');
+    document.getElementById('rsaPubPem').value = toPem(pubDer, 'PUBLIC KEY');
+    setStatus('ok', 'Pasangan kunci RSA-2048 (PEM) berhasil dibuat.');
+  } catch (err) {
+    setStatus('err', 'Gagal membuat kunci RSA: ' + err.message);
+  }
+}
+
+async function issueLicenseToken() {
+  const privPem = document.getElementById('rsaPrivPem').value.trim();
+  const payloadSha = document.getElementById('licPayloadSha').value.trim().toLowerCase();
+  const licId = document.getElementById('licId').value.trim() || 'LIC-' + Date.now();
+  const domains = parseDomains(document.getElementById('licDomains').value);
+  const expiresAt = getExpiryUnixUtc(document.getElementById('licExpiry').value);
+
+  if (!privPem) return setStatus('err', 'Private Key PEM belum diisi.');
+  if (!/^[0-9a-f]{64}$/.test(payloadSha)) return setStatus('err', 'payload_sha256 harus 64 karakter hex.');
+
+  try {
+    const privDer = fromPem(privPem, 'PRIVATE KEY');
+    const privKey = await crypto.subtle.importKey(
+      'pkcs8', privDer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']
+    );
+
+    const claims = {
+      license_id: licId,
+      issued_at: Math.floor(Date.now() / 1000),
+      expires_at: expiresAt,
+      domains,
+      payload_sha256: payloadSha
+    };
+    const claimsBytes = new TextEncoder().encode(JSON.stringify(claims));
+    const sigBuf = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privKey, claimsBytes);
+    const token = `${bytesToB64Url(claimsBytes)}.${bytesToB64Url(new Uint8Array(sigBuf))}`;
+
+    const licEl = document.getElementById('licToken');
+    licEl.value = token;
+    licEl.dataset.raw = token;
+    setStatus('ok', 'Token lisensi RSA berhasil diterbitkan.');
+    await verifyLicenseToken();
+  } catch (err) {
+    setStatus('err', 'Gagal menerbitkan token: ' + err.message);
+  }
+}
+
+async function verifyLicenseToken() {
+  const pubPem = document.getElementById('rsaPubPem').value.trim();
+  const token = document.getElementById('licToken').value.trim();
+  const expectedSha = document.getElementById('licPayloadSha').value.trim().toLowerCase();
+  const simHost = document.getElementById('licVerifyHost').value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].replace(/:\d+$/, '');
+  const outEl = document.getElementById('licVerifyOutput');
+  const badge = document.getElementById('lVerifyBadge');
+
+  if (!pubPem || !token) return setStatus('err', 'Public Key PEM dan Token wajib diisi.');
+
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 2) throw new Error('Format token tidak valid.');
+    const claimsBytes = b64UrlToBytes(parts[0]);
+    const sigBytes = b64UrlToBytes(parts[1]);
+
+    const pubDer = fromPem(pubPem, 'PUBLIC KEY');
+    const pubKey = await crypto.subtle.importKey(
+      'spki', pubDer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']
+    );
+    const sigValid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, sigBytes, claimsBytes);
+    const claims = JSON.parse(new TextDecoder().decode(claimsBytes));
+
+    const issues = [];
+    if (!sigValid) issues.push('Signature RSA tidak valid');
+    if (expectedSha && claims.payload_sha256 !== expectedSha) issues.push('payload_sha256 tidak cocok');
+    if (claims.expires_at > 0 && Math.floor(Date.now() / 1000) > Number(claims.expires_at)) issues.push('Lisensi kedaluwarsa (UTC)');
+    if (Array.isArray(claims.domains) && claims.domains.length && simHost) {
+      const ok = claims.domains.some(r => r.startsWith('*.')
+        ? (simHost !== r.slice(2) && simHost.length > r.slice(1).length && simHost.endsWith(r.slice(1)))
+        : simHost === r);
+      if (!ok) issues.push(`Host "${simHost}" tidak diizinkan`);
+    }
+
+    const valid = issues.length === 0;
+    badge.textContent = valid ? 'Verifikasi: VALID' : 'Verifikasi: GAGAL';
+    badge.className = 'badge ' + (valid ? 'ok' : 'err');
+    outEl.textContent = JSON.stringify({ valid, issues, claims }, null, 2);
+    setStatus(valid ? 'ok' : 'err', valid ? 'Token lisensi valid.' : 'Token tidak valid: ' + issues.join(', '));
+  } catch (err) {
+    badge.textContent = 'Verifikasi: ERROR';
+    badge.className = 'badge err';
+    outEl.textContent = JSON.stringify({ valid: false, error: err.message }, null, 2);
+    setStatus('err', 'Gagal verifikasi: ' + err.message);
+  }
+}
+
+function sendToDecryptor() {
+  const raw = document.getElementById('buildOutput').dataset.raw;
+  if (!raw) return setStatus('err', 'Bangun loader terlebih dahulu sebelum menguji di Decryptor.');
+  decInputEl.value = raw;
+  if (document.getElementById('keyMode').value === 'env') decKeyEl.value = buildKeyEl.value;
+  switchTab('decryptor');
+  setStatus('info', 'Loader dikirim ke tab Decryptor.');
+}
+
+function openDiffTab() {
+  syncDiffFromStudio();
+  switchTab('diff');
+}
+
+function syncDiffFromStudio() {
+  const builderSrc = document.getElementById('buildInput').value || lastBuiltSource;
+  const decOut = document.getElementById('decOutput').dataset.raw || lastDecryptedSource;
+  if (builderSrc) diffLeftEl.value = builderSrc;
+  if (decOut) diffRightEl.value = decOut;
+  renderDiff();
+}
+
+function toggleDiffSourceEditor() {
+  const el = document.getElementById('diffEditorPanels');
+  el.style.display = el.style.display === 'none' ? 'grid' : 'none';
+}
+
+function normalizeForDiff(text) {
+  let out = String(text ?? '');
+  if (document.getElementById('normLineEndings').checked) out = out.replace(/\r\n/g, '\n');
+  let lines = out.split('\n');
+  if (document.getElementById('ignoreTrailingSpace').checked) lines = lines.map(l => l.replace(/[ \t]+$/g, ''));
+  return lines;
+}
+
+function renderDiff() {
+  const leftLines = normalizeForDiff(diffLeftEl.value);
+  const rightLines = normalizeForDiff(diffRightEl.value);
+  const maxLen = Math.max(leftLines.length, rightLines.length);
+  const tbody = document.getElementById('diffBody');
+
+  if (!diffLeftEl.value && !diffRightEl.value) {
+    tbody.innerHTML = '<tr><td colspan="4" style="padding:16px;color:var(--muted);">Belum ada data untuk dibandingkan.</td></tr>';
+    document.getElementById('dVerdict').textContent = 'Status: belum dihitung';
+    document.getElementById('dVerdict').className = 'badge';
+    return;
+  }
+
+  let same = 0, diff = 0, only = 0;
+  const rows = [];
+  for (let i = 0; i < maxLen; i++) {
+    const hasL = i < leftLines.length;
+    const hasR = i < rightLines.length;
+    const lVal = hasL ? leftLines[i] : '';
+    const rVal = hasR ? rightLines[i] : '';
+    let rowClass = 'same';
+    if (hasL && hasR) {
+      if (lVal === rVal) same++;
+      else { rowClass = 'diff'; diff++; }
+    } else {
+      rowClass = hasL ? 'only-left' : 'only-right';
+      only++;
+    }
+    rows.push(`<tr class="${rowClass}"><td class="ln">${hasL ? i + 1 : ''}</td><td class="code left-code">${escapeHtml(lVal)}</td><td class="ln">${hasR ? i + 1 : ''}</td><td class="code right-code">${escapeHtml(rVal)}</td></tr>`);
+  }
+  tbody.innerHTML = rows.join('');
+  document.getElementById('dSame').textContent = `Sama: ${same}`;
+  document.getElementById('dDiff').textContent = `Berbeda: ${diff}`;
+  document.getElementById('dOnly').textContent = `Hanya satu sisi: ${only}`;
+  const verdict = document.getElementById('dVerdict');
+  if (diff === 0 && only === 0) { verdict.textContent = 'Status: IDENTIK'; verdict.className = 'badge ok'; }
+  else { verdict.textContent = 'Status: ADA PERBEDAAN'; verdict.className = 'badge err'; }
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function parseLoader(text) {
+  const p = text.match(/\$__payloadB64\s*=\s*'([^']+)'\s*;/);
+  const xs = text.match(/\$__xs\s*=\s*hex2bin\('([0-9a-fA-F]+)'\)\s*;/);
+  const xk = text.match(/\$__xk\s*=\s*hex2bin\('([0-9a-fA-F]+)'\)\s*;/);
+  const dom = text.match(/\$__allowedDomains\s*=\s*\[([^\]]*)\]\s*;/);
+  const exp = text.match(/\$__expiresAt\s*=\s*(\d+)\s*;/);
+
+  let xorKey = null;
+  if (xs && xk) {
+    const xb = hexToBytes(xs[1]);
+    const kb = hexToBytes(xk[1]);
+    if (xb && kb && xb.length) {
+      const res = new Uint8Array(kb.length);
+      for (let i = 0; i < kb.length; i++) res[i] = kb[i] ^ xb[i % xb.length];
+      xorKey = new TextDecoder().decode(res);
+    }
+  }
+  const domains = dom && dom[1].trim()
+    ? [...new Set([...dom[1].matchAll(/'((?:\\'|[^'])*)'/g)].map(m => m[1].replace(/\\'/g, "'").replace(/\\\\/g, '\\').toLowerCase()))].sort()
+    : [];
+  return { payloadB64: p ? p[1] : null, xorKey, hasEnv: /getenv\(|_SERVER\[/.test(text), domains, expiresAt: exp ? Number(exp[1]) : 0 };
+}
+
+function inspectLoader() {
+  const info = parseLoader(decInputEl.value);
+  const mPayload = document.getElementById('mPayload');
+  const mKeySrc = document.getElementById('mKeySrc');
+  const mDomain = document.getElementById('mDomain');
+  const mExpiry = document.getElementById('mExpiry');
+
+  mPayload.textContent = info.payloadB64 ? `Payload: ${info.payloadB64.length} chars` : 'Payload: tidak ada';
+  mPayload.className = 'badge ' + (info.payloadB64 ? 'ok' : 'warn');
+  if (decKeyEl.value) { mKeySrc.textContent = 'Kunci: manual'; mKeySrc.className = 'badge ok'; }
+  else if (info.xorKey !== null) { mKeySrc.textContent = 'Kunci: XOR embedded'; mKeySrc.className = 'badge ok'; }
+  else if (info.hasEnv) { mKeySrc.textContent = 'Kunci: Env (isi manual)'; mKeySrc.className = 'badge warn'; }
+  else { mKeySrc.textContent = 'Kunci: belum ada'; mKeySrc.className = 'badge warn'; }
+  mDomain.textContent = info.domains.length ? `Domain: ${info.domains.join(', ')}` : 'Domain: bebas';
+  mDomain.className = 'badge ' + (info.domains.length ? 'warn' : '');
+  if (info.expiresAt > 0) {
+    const dt = new Date(info.expiresAt * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+    const expired = Math.floor(Date.now() / 1000) > info.expiresAt;
+    mExpiry.textContent = `Expiry: ${dt}${expired ? ' (EXPIRED)' : ''}`;
+    mExpiry.className = 'badge ' + (expired ? 'warn' : 'ok');
+  } else {
+    mExpiry.textContent = 'Expiry: permanen';
+    mExpiry.className = 'badge';
+  }
+  return info;
+}
+
+async function decryptLoader() {
+  const info = inspectLoader();
+  if (!info.payloadB64) return setStatus('err', 'Payload $__payloadB64 tidak ditemukan.');
+  const secret = decKeyEl.value || info.xorKey || '';
+  if (!secret) return setStatus('err', 'Kunci tidak tersedia.');
+
+  setStatus('info', 'Memverifikasi HMAC metadata & mendekripsi...');
+  try {
+    const raw = base64ToBytes(info.payloadB64);
+    if (raw.length < 64) throw new Error('Panjang payload tidak valid.');
+    const salt = raw.slice(0, 16);
+    const iv = raw.slice(16, 32);
+    const macExpected = raw.slice(raw.length - 32);
+    const cipher = raw.slice(32, raw.length - 32);
+
+    const metaBytes = canonicalMetaBytes(info.domains, info.expiresAt);
+    const macData = new Uint8Array(salt.length + iv.length + cipher.length + metaBytes.length);
+    macData.set(salt, 0);
+    macData.set(iv, salt.length);
+    macData.set(cipher, salt.length + iv.length);
+    macData.set(metaBytes, salt.length + iv.length + cipher.length);
+
+    const { encKey, macKey } = await deriveEncAndMac(secret, salt);
+    const hmacKey = await crypto.subtle.importKey('raw', macKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    if (!await crypto.subtle.verify('HMAC', hmacKey, macExpected, macData)) throw new Error('HMAC gagal.');
+
+    const aesKey = await crypto.subtle.importKey('raw', encKey, { name: 'AES-CBC' }, false, ['decrypt']);
+    const plain = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, aesKey, cipher));
+
+    const out = document.getElementById('decOutput');
+    out.textContent = plain;
+    out.dataset.raw = plain;
+    lastDecryptedSource = plain;
+    diffRightEl.value = plain;
+    setStatus('ok', 'Dekripsi berhasil & HMAC metadata valid.');
+  } catch (err) {
+    setStatus('err', 'Gagal mendekripsi: ' + err.message);
+  }
+}
+
+function generateKey() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+=';
+  const rand = crypto.getRandomValues(new Uint8Array(32));
+  let res = '';
+  for (let i = 0; i < 32; i++) res += chars[rand[i] % chars.length];
+  buildKeyEl.value = res;
+  updateBuildBadges();
+  setStatus('info', 'Kunci 32 karakter baru dibuat.');
+}
+
+function setStatus(type, msg) {
+  const el = document.getElementById('status');
+  el.className = 'status show ' + type;
+  el.textContent = msg;
+}
+
+async function copyText(id) {
+  const el = document.getElementById(id);
+  const raw = el.dataset.raw ?? el.value ?? el.textContent;
+  if (!raw) return setStatus('err', 'Belum ada konten untuk disalin.');
+  try { await navigator.clipboard.writeText(raw); setStatus('ok', 'Berhasil disalin.'); }
+  catch { setStatus('err', 'Clipboard ditolak browser.'); }
+}
+
+function downloadText(id, prefix, ext = 'php') {
+  const el = document.getElementById(id);
+  const raw = el.dataset.raw ?? el.value ?? el.textContent;
+  if (!raw) return setStatus('err', 'Belum ada konten untuk diunduh.');
+  const blob = new Blob([raw], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'decoded_' + Date.now() + '.php';
-  a.click(); URL.revokeObjectURL(url);
-  showStatus('success', '✅ File berhasil diunduh!');
+  a.href = url; a.download = `${prefix}_${Date.now()}.${ext}`; a.click();
+  URL.revokeObjectURL(url);
+  setStatus('ok', `File .${ext} berhasil diunduh.`);
 }
 
-function clearInput() {
-  document.getElementById('input').value = '';
-  document.getElementById('output').innerHTML = 'Hasil decode akan muncul di sini...';
-  document.getElementById('output').dataset.raw = '';
-  document.getElementById('status').className = 'status';
+function clearBuilder() {
+  document.getElementById('buildInput').value = '';
+  const out = document.getElementById('buildOutput');
+  out.textContent = 'Hasil loader akan muncul di sini...';
+  delete out.dataset.raw;
+  lastBuiltSource = '';
 }
 
-function loadSample() {
-  document.getElementById('input').value = `<?php
-/* Obfuscated by ObfuscatorApp */
-if (!defined('__OBF_FILE_5C214DD3FB88')) { define('__OBF_FILE_5C214DD3FB88', __FILE__); }
-$__src = (static function (): string {
-    $__k = '4a57b5ef800ce1fcd48139d85213ab49';
-    $__p = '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';
-    $__x = static function (string $d, string $k): string {
-        $o = ''; $kl = strlen($k); $dl = strlen($d);
-        for ($i = 0; $i < $dl; $i++) { $o .= chr(ord($d[$i]) ^ ord($k[$i % $kl])); }
-        return $o;
-    };
-    $__raw = base64_decode($__p, true);
-    return $__x($__raw, $__k);
-})();
-eval('?>' . $__src);`;
-  showStatus('info', '💡 Contoh kode ObfuscatorApp telah dimuat. Klik "Decode Sekarang" untuk memproses.');
+function clearDecryptor() {
+  decInputEl.value = '';
+  document.getElementById('fileInput').value = '';
+  const out = document.getElementById('decOutput');
+  out.textContent = 'Hasil dekripsi akan muncul di sini...';
+  delete out.dataset.raw;
+  lastDecryptedSource = '';
+  inspectLoader();
 }
+
+window.addEventListener('DOMContentLoaded', () => {
+  generateKey();
+  updateBuildBadges();
+  inspectLoader();
+});
 </script>
 </body>
 </html>
